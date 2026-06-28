@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MeetingRally — End Every Meeting with Momentum</title>
+<style>
+:root {
+  --bg-root:    #0C0518;
+  --bg-surface: #150B2E;
+  --bg-card:    #1A1038;
+  --bg-input:   #201445;
+  --border-dim: #2B1860;
+  --border-mid: #4A258C;
+  --gold:       #F59E0B;
+  --gold-bright:#FCD34D;
+  --gold-dark:  #B45309;
+  --gold-dim:   #92400E;
+  --purple:     #6D28D9;
+  --purple-dark:#4C1D95;
+  --text:       #FFFFFF;
+  --text-soft:  #DDD6FE;
+  --text-muted: #8B7BA8;
+  --green:      #15803D;
+  --red-bg:     rgba(239,68,68,.12);
+  --red-border: rgba(239,68,68,.35);
+  --red-text:   #FCA5A5;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',sans-serif;background:var(--bg-root);color:var(--text);min-height:100vh;line-height:1.6}
+
+/* ── Toast ── */
+#toast{position:fixed;bottom:28px;right:28px;background:var(--green);color:#fff;padding:10px 22px;border-radius:10px;font-size:14px;font-weight:700;z-index:9000;opacity:0;transition:opacity .3s;pointer-events:none}
+#toast.show{opacity:1}
+
+/* ── Modal ── */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:800;align-items:center;justify-content:center;padding:16px}
+.modal-overlay.open{display:flex}
+.modal{background:var(--bg-card);border:1.5px solid var(--border-mid);border-radius:20px;padding:34px;max-width:460px;width:100%;position:relative}
+.modal-x{position:absolute;top:14px;right:18px;background:none;border:none;color:var(--text-muted);font-size:28px;cursor:pointer;line-height:1}
+.modal-x:hover{color:var(--text)}
+.modal-h{font-size:20px;font-weight:800;color:var(--gold-bright);margin-bottom:10px}
+.modal-p{font-size:14px;color:var(--text-soft);margin-bottom:22px;line-height:1.65}
+.modal-p a{color:var(--gold);text-decoration:none}
+.modal-p a:hover{text-decoration:underline}
+.modal-lbl{display:block;font-size:13px;font-weight:600;color:var(--text-soft);margin-bottom:8px}
+.modal-inp{width:100%;background:var(--bg-input);border:1.5px solid var(--border-dim);color:var(--text);border-radius:10px;padding:12px 16px;font-size:15px;font-family:inherit;outline:none;transition:border-color .2s;margin-bottom:18px}
+.modal-inp:focus{border-color:var(--border-mid)}
+.modal-save{width:100%;padding:13px;background:linear-gradient(135deg,var(--gold-dark),var(--gold));border:none;color:#1a0a00;font-size:15px;font-weight:800;border-radius:10px;cursor:pointer;transition:opacity .2s}
+.modal-save:hover{opacity:.9}
+
+/* ── Header ── */
+.header{background:linear-gradient(160deg,#120830 0%,#1C0E40 45%,#120830 100%);border-bottom:2px solid var(--gold-dim);padding:54px 24px 42px;text-align:center;position:relative}
+.gear-btn{position:fixed;top:20px;right:20px;z-index:1000;background:none;border:1.5px solid var(--border-dim);color:var(--text-muted);padding:8px 11px;border-radius:10px;cursor:pointer;font-size:18px;line-height:1;transition:all .2s}
+.gear-btn:hover{border-color:var(--gold);color:var(--gold)}
+.title{font-size:clamp(42px,11vw,84px);font-weight:900;letter-spacing:-2px;background:linear-gradient(135deg,#FCD34D 0%,#F59E0B 55%,#D97706 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;line-height:1;margin-bottom:14px}
+.tagline{font-size:clamp(15px,2.5vw,19px);color:rgba(255,255,255,.9);font-weight:400;margin-bottom:10px}
+.byline{font-size:14px;font-style:italic;color:var(--gold);opacity:.72}
+
+/* ── Main ── */
+.main{max-width:700px;margin:0 auto;padding:36px 16px 52px}
+
+/* ── Mode Toggle ── */
+.mode-toggle{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--bg-card);border:1.5px solid var(--border-dim);border-radius:16px;padding:6px;margin-bottom:24px}
+.mode-btn{padding:15px 12px;border:none;border-radius:11px;cursor:pointer;font-size:15px;font-weight:700;transition:all .25s;background:transparent;color:var(--text-muted);text-align:center;line-height:1.3}
+.mode-btn:hover:not(.active){color:var(--text-soft);background:rgba(255,255,255,.04)}
+.mode-btn.active{background:linear-gradient(135deg,#B45309,#D97706,#F59E0B);color:#0C0518;box-shadow:0 4px 22px rgba(245,158,11,.35)}
+
+/* ── Card ── */
+.card{background:var(--bg-card);border:1.5px solid var(--border-dim);border-radius:16px;padding:26px 28px;margin-bottom:18px}
+.card-lbl{font-size:11px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:var(--gold);margin-bottom:18px}
+
+/* ── Form ── */
+.fg{margin-bottom:20px}
+.fg:last-child{margin-bottom:0}
+.fl{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;color:var(--text-soft);margin-bottom:8px}
+.opt-badge{font-size:11px;font-weight:500;color:var(--text-muted);background:rgba(139,123,168,.15);padding:2px 8px;border-radius:5px}
+textarea,input[type=text],input[type=number],select{width:100%;background:var(--bg-input);border:1.5px solid var(--border-dim);color:var(--text);border-radius:10px;padding:12px 16px;font-size:15px;font-family:inherit;transition:border-color .2s,box-shadow .2s;outline:none;line-height:1.5}
+textarea{resize:vertical;min-height:96px}
+textarea:focus,input:focus,select:focus{border-color:var(--border-mid);box-shadow:0 0 0 3px rgba(109,40,217,.18)}
+textarea::placeholder,input::placeholder{color:rgba(139,123,168,.65)}
+select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='%238B7BA8' viewBox='0 0 16 16'%3E%3Cpath d='M7.247 11.14 2.451 5.658C1.885 5.013 2.345 4 3.204 4h9.592a1 1 0 0 1 .753 1.659l-4.796 5.48a1 1 0 0 1-1.506 0z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:40px;cursor:pointer}
+select option{background:#1A1038;color:#fff}
+optgroup{color:var(--text-muted);font-weight:700}
+.num-wrap{display:flex;align-items:center;gap:10px}
+.num-wrap input{flex:1}
+.num-unit{color:var(--text-muted);font-size:15px;font-weight:600;white-space:nowrap}
+.divider{height:1px;background:var(--border-dim);margin:22px 0}
+
+/* ── Button group ── */
+.bgroup{display:flex;gap:8px;flex-wrap:wrap}
+.bopt{flex:1;min-width:130px;padding:11px 10px;border:1.5px solid var(--border-dim);background:var(--bg-input);color:var(--text-muted);border-radius:10px;cursor:pointer;font-size:13px;font-weight:600;text-align:center;transition:all .2s;line-height:1.3}
+.bopt:hover{border-color:var(--border-mid);color:var(--text-soft)}
+.bopt.sel{border-color:var(--gold);background:rgba(245,158,11,.12);color:var(--gold-bright);box-shadow:0 0 0 1px rgba(245,158,11,.22)}
+
+/* ── Error ── */
+.err-box{display:none;background:var(--red-bg);border:1.5px solid var(--red-border);color:var(--red-text);padding:13px 18px;border-radius:12px;font-size:14px;margin-bottom:14px}
+.err-box.show{display:block}
+
+/* ── Rally Button ── */
+.rally-btn{width:100%;padding:20px;background:linear-gradient(135deg,#3B0764,#5B21B6,#4C1D95);border:2px solid var(--gold-dim);color:#fff;font-size:19px;font-weight:900;border-radius:16px;cursor:pointer;letter-spacing:.3px;transition:all .25s;position:relative;overflow:hidden;margin-bottom:28px}
+.rally-btn::after{content:'';position:absolute;inset:0;background:linear-gradient(to bottom,rgba(255,255,255,.08) 0%,transparent 60%);pointer-events:none}
+.rally-btn:hover:not(:disabled){border-color:var(--gold);box-shadow:0 8px 44px rgba(91,33,182,.6),0 0 0 1px rgba(245,158,11,.2);transform:translateY(-2px)}
+.rally-btn:active:not(:disabled){transform:translateY(0)}
+.rally-btn:disabled{opacity:.65;cursor:not-allowed;transform:none}
+.spinner{display:inline-block;width:18px;height:18px;border:2.5px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;animation:spin .75s linear infinite;vertical-align:middle;margin-right:10px}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── Output ── */
+.output-sec{display:none}
+.output-sec.show{display:block}
+.out-toolbar{display:flex;align-items:center;gap:10px;margin-bottom:20px;flex-wrap:wrap}
+.out-heading{font-size:20px;font-weight:900;color:var(--gold-bright);flex:1}
+.tbtn{padding:8px 16px;border-radius:9px;font-size:13px;font-weight:700;cursor:pointer;transition:all .2s;border:1.5px solid}
+.tbtn:hover{opacity:.85;transform:translateY(-1px)}
+.tbtn:active{transform:translateY(0)}
+.tbtn-gold{background:linear-gradient(135deg,var(--gold-dark),var(--gold));border-color:var(--gold-dark);color:#1a0a00}
+.tbtn-sec{background:var(--bg-input);border-color:var(--border-mid);color:var(--text-soft)}
+.tbtn-ghost{background:transparent;border-color:var(--border-dim);color:var(--text-muted)}
+.out-block{background:var(--bg-card);border:1.5px solid var(--border-dim);border-radius:16px;padding:24px;margin-bottom:16px}
+.out-block-toolbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.sec-lbl{font-size:10.5px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:var(--gold);background:rgba(245,158,11,.1);padding:4px 12px;border-radius:6px}
+.cp-btn{background:none;border:1.5px solid var(--border-dim);color:var(--text-muted);padding:5px 12px;border-radius:7px;font-size:12px;font-weight:600;cursor:pointer;transition:all .2s}
+.cp-btn:hover{border-color:var(--gold);color:var(--gold)}
+.out-content{font-size:15.5px;line-height:1.78;color:var(--text)}
+.out-content p{margin-bottom:10px}
+.out-content p:last-child{margin-bottom:0}
+.out-content ul{margin:8px 0 10px 22px}
+.out-content li{margin-bottom:5px}
+.out-content strong{color:var(--gold-bright)}
+
+/* ── Footer ── */
+.footer{text-align:center;padding:28px 16px 38px;color:var(--text-muted);font-size:14px;border-top:1px solid var(--border-dim)}
+.footer a{color:var(--gold);text-decoration:none}
+.footer a:hover{text-decoration:underline}
+
+/* ── Responsive ── */
+@media(max-width:520px){
+  .header{padding:44px 16px 32px}
+  .card{padding:20px 18px}
+  .bopt{min-width:calc(50% - 4px);font-size:12px;padding:10px 8px}
+  .mode-btn{font-size:13px;padding:13px 8px}
+  .tbtn{font-size:12px;padding:7px 12px}
+  .out-toolbar{gap:6px}
+}
+</style>
+</head>
+<body>
+
+<div id="toast"></div>
+
+<!-- Settings Modal -->
+<div class="modal-overlay" id="settingsModal" onclick="modalBg(event)">
+  <div class="modal">
+    <button class="modal-x" onclick="closeSettings()">×</button>
+    <h2 class="modal-h">⚙️ Settings</h2>
+    <p class="modal-p">To use this tool, enter your Anthropic API key below, or visit <a href="https://sherry-tan.vercel.app" target="_blank">sherry-tan.vercel.app</a> to connect with Sherry.</p>
+    <label class="modal-lbl">API Key</label>
+    <input class="modal-inp" type="password" id="apiKeyInput" placeholder="sk-ant-api03-…">
+    <button class="modal-save" onclick="saveKey()">Save Key</button>
+  </div>
+</div>
+
+<!-- Header -->
+<header class="header">
+  <button class="gear-btn" onclick="openSettings()" title="Settings">⚙️</button>
+  <h1 class="title">MeetingRally</h1>
+  <p class="tagline">End every meeting with momentum. Rally your team to what's next. 🎯</p>
+  <p class="byline">by Sherry Tan</p>
+</header>
+
+<main class="main">
+
+  <!-- Mode Toggle -->
+  <div class="mode-toggle">
+    <button class="mode-btn active" id="btnFwd" onclick="setMode('forward')">⚡ Forward Mode</button>
+    <button class="mode-btn" id="btnRef" onclick="setMode('reflection')">🔍 Reflection Mode</button>
+  </div>
+
+  <!-- Meeting Type -->
+  <div class="card">
+    <div class="card-lbl">Meeting Type</div>
+    <select id="meetingType">
+      <optgroup label="📊 Business Meetings">
+        <option>QBR/Business Review</option>
+        <option>Strategy Session</option>
+        <option>Client Meeting</option>
+        <option>All Hands/Town Hall</option>
+        <option>Serious Announcement</option>
+      </optgroup>
+      <optgroup label="⚡ Agile/Technical">
+        <option>Scrum/Standup</option>
+        <option>Sprint Planning</option>
+        <option>Ticket Grooming/Prep</option>
+        <option>Work Session</option>
+        <option>Sprint Retrospective</option>
+      </optgroup>
+      <optgroup label="🎯 Project &amp; Events">
+        <option>Project Kickoff</option>
+        <option>Pre-Event Prep</option>
+        <option>Post-Event Lessons Learned</option>
+        <option>Brainstorm</option>
+      </optgroup>
+      <optgroup label="👥 Team">
+        <option>Team Building</option>
+        <option>Icebreaker/Team Intro</option>
+        <option>General Meeting</option>
+      </optgroup>
+    </select>
+  </div>
+
+  <!-- ── FORWARD MODE ── -->
+  <div id="forwardForm">
+    <div class="card">
+      <div class="card-lbl">Meeting Outcomes</div>
+
+      <div class="fg">
+        <label class="fl">Key decisions made</label>
+        <textarea id="decisionsInput" placeholder="What was decided in this meeting?"></textarea>
+      </div>
+
+      <div class="fg">
+        <label class="fl">Actions assigned</label>
+        <textarea id="actionsInput" placeholder="What actions were assigned and to whom?"></textarea>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="fg">
+        <label class="fl">Goal or target <span class="opt-badge">optional</span></label>
+        <input type="text" id="goalInput" placeholder="What goal or target were you working toward?">
+      </div>
+
+      <div class="fg">
+        <label class="fl">Completion rate <span class="opt-badge">optional</span></label>
+        <div class="num-wrap">
+          <input type="number" id="completionFwd" min="0" max="100" placeholder="0 – 100">
+          <span class="num-unit">%</span>
+        </div>
+      </div>
+
+      <div class="fg">
+        <label class="fl">Status</label>
+        <div class="bgroup">
+          <button class="bopt" data-group="statusFwd" data-value="Ahead of Schedule" onclick="pick(this)">🟢 Ahead of Schedule</button>
+          <button class="bopt" data-group="statusFwd" data-value="On Track" onclick="pick(this)">🟡 On Track</button>
+          <button class="bopt" data-group="statusFwd" data-value="Behind Schedule" onclick="pick(this)">🔴 Behind Schedule</button>
+        </div>
+      </div>
+
+      <div class="fg">
+        <label class="fl">Energy to leave with</label>
+        <div class="bgroup">
+          <button class="bopt" data-group="energy" data-value="Motivated &amp; Energized" onclick="pick(this)">💪 Motivated &amp; Energized</button>
+          <button class="bopt" data-group="energy" data-value="Focused &amp; Clear" onclick="pick(this)">🎯 Focused &amp; Clear</button>
+          <button class="bopt" data-group="energy" data-value="Urgent &amp; Moving" onclick="pick(this)">🚀 Urgent &amp; Moving</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── REFLECTION MODE ── -->
+  <div id="reflectionForm" style="display:none">
+    <div class="card">
+      <div class="card-lbl">Retrospective Inputs</div>
+
+      <div class="fg">
+        <label class="fl">What went well</label>
+        <textarea id="wentWellInput" placeholder="What worked? What should we keep doing?"></textarea>
+      </div>
+
+      <div class="fg">
+        <label class="fl">What didn't work</label>
+        <textarea id="didntWorkInput" placeholder="What was challenging? What slowed us down?"></textarea>
+      </div>
+
+      <div class="fg">
+        <label class="fl">What we'll improve next time</label>
+        <textarea id="improveInput" placeholder="What specific changes will we make?"></textarea>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="fg">
+        <label class="fl">Completion rate <span class="opt-badge">optional</span></label>
+        <div class="num-wrap">
+          <input type="number" id="completionRef" min="0" max="100" placeholder="0 – 100">
+          <span class="num-unit">%</span>
+        </div>
+      </div>
+
+      <div class="fg">
+        <label class="fl">Status</label>
+        <div class="bgroup">
+          <button class="bopt" data-group="statusRef" data-value="Ahead" onclick="pick(this)">🟢 Ahead</button>
+          <button class="bopt" data-group="statusRef" data-value="On Track" onclick="pick(this)">🟡 On Track</button>
+          <button class="bopt" data-group="statusRef" data-value="Behind" onclick="pick(this)">🔴 Behind</button>
+        </div>
+      </div>
+
+      <div class="fg">
+        <label class="fl">Team mood</label>
+        <div class="bgroup">
+          <button class="bopt" data-group="mood" data-value="Frustrated" onclick="pick(this)">😤 Frustrated</button>
+          <button class="bopt" data-group="mood" data-value="Neutral" onclick="pick(this)">😐 Neutral</button>
+          <button class="bopt" data-group="mood" data-value="Positive" onclick="pick(this)">😊 Positive</button>
+          <button class="bopt" data-group="mood" data-value="Energized" onclick="pick(this)">🚀 Energized</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="err-box" id="errBox"></div>
+
+  <button class="rally-btn" id="rallyBtn" onclick="rally()">🎯 Rally My Team</button>
+
+  <!-- Output -->
+  <div class="output-sec" id="outputSec">
+    <div class="out-toolbar">
+      <div class="out-heading">🎯 Your Rally Package</div>
+      <button class="tbtn tbtn-gold" onclick="copyAll()">📋 Copy All</button>
+      <button class="tbtn tbtn-sec" onclick="dlText()">⬇️ Download</button>
+      <button class="tbtn tbtn-ghost" onclick="clearOut()">✕ Clear</button>
+    </div>
+    <div id="outBlocks"></div>
+  </div>
+
+</main>
+
+<footer class="footer">
+  Built by Sherry Tan | <a href="https://sherry-tan.vercel.app" target="_blank">sherry-tan.vercel.app</a>
+</footer>
+
+<script>
+'use strict';
+
+let mode = 'forward';
+const sel = {};
+let fullText = '';
+
+// Init
+(function(){
+  const k = localStorage.getItem('mr_key');
+  if (k) document.getElementById('apiKeyInput').value = k;
+})();
+
+// ── Mode ──────────────────────────────────────────────
+function setMode(m) {
+  mode = m;
+  document.getElementById('btnFwd').classList.toggle('active', m === 'forward');
+  document.getElementById('btnRef').classList.toggle('active', m === 'reflection');
+  document.getElementById('forwardForm').style.display = m === 'forward' ? 'block' : 'none';
+  document.getElementById('reflectionForm').style.display = m === 'reflection' ? 'block' : 'none';
+  document.getElementById('outputSec').classList.remove('show');
+  hideErr();
+}
+
+// ── Option picks ──────────────────────────────────────
+function pick(btn) {
+  const g = btn.dataset.group;
+  document.querySelectorAll('[data-group="' + g + '"]').forEach(b => b.classList.remove('sel'));
+  btn.classList.add('sel');
+  sel[g] = btn.dataset.value;
+}
+
+// ── Settings ──────────────────────────────────────────
+function openSettings() { document.getElementById('settingsModal').classList.add('open'); }
+function closeSettings() { document.getElementById('settingsModal').classList.remove('open'); }
+function modalBg(e) { if (e.target === e.currentTarget) closeSettings(); }
+function saveKey() {
+  const k = document.getElementById('apiKeyInput').value.trim();
+  if (!k) { toast('Enter a key first'); return; }
+  localStorage.setItem('mr_key', k);
+  closeSettings();
+  toast('✓ API key saved');
+}
+
+// ── Toast ─────────────────────────────────────────────
+function toast(msg, dur) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), dur || 2800);
+}
+
+// ── Error ─────────────────────────────────────────────
+function showErr(msg) {
+  const b = document.getElementById('errBox');
+  b.textContent = msg;
+  b.classList.add('show');
+  b.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+function hideErr() { document.getElementById('errBox').classList.remove('show'); }
+
+// ── System prompts ────────────────────────────────────
+const SYS_FWD = `You are an expert meeting facilitator and executive coach. Based on the meeting details and metrics provided, generate a powerful meeting closing package with these three sections:
+
+1) CLOSING STATEMENT — The exact words to say to close this meeting powerfully. 3-5 sentences that acknowledge what was accomplished, reference the specific metrics/completion if provided, energize the team for next steps. Make it feel specific to THIS meeting not generic.
+
+2) CALL TO ACTION — A specific, clear, motivating call to action that sends people out with purpose. Name the most important next step. Create urgency without pressure. Make it memorable.
+
+3) RALLY CRY — One powerful sentence the leader ends with that captures the team's mission and momentum. Authentic not cheesy. Tailored to meeting type and desired energy.
+
+Use any metrics provided (completion rate, status, goals) to make the output specific and credible. No generic advice.`;
+
+const SYS_REF = `You are an expert agile coach and team facilitator. Based on the retrospective details and team mood provided, generate a thoughtful meeting closing package with these four sections:
+
+1) ACKNOWLEDGMENT STATEMENT — Open by honoring what happened honestly. If team is frustrated — acknowledge it directly. If positive — celebrate specifically. 2-3 sentences that make people feel heard before moving forward.
+
+2) LESSONS LEARNED SUMMARY — Clean, concise capture of the key lessons from what went well and what didn't. Use the inputs provided. Be honest not diplomatic. 3-5 bullet points maximum.
+
+3) IMPROVEMENT ACTIONS — Specific, actionable improvements for next time with clear ownership language. Not vague suggestions — concrete changes. 3-5 bullet points.
+
+4) FORWARD CLOSING — A growth-minded closing statement that acknowledges the past sprint honestly while energizing the team for the next one. Reference completion metrics if provided. End on genuine forward momentum not fake positivity.
+
+Use team mood to calibrate tone — frustrated teams need acknowledgment first, energized teams need celebration first. No generic advice.`;
+
+// ── Build user message ────────────────────────────────
+function buildMsg() {
+  const mt = document.getElementById('meetingType').value;
+  let m = 'Meeting Type: ' + mt + '\n';
+  if (mode === 'forward') {
+    const dec = document.getElementById('decisionsInput').value.trim();
+    const act = document.getElementById('actionsInput').value.trim();
+    const goal = document.getElementById('goalInput').value.trim();
+    const cr = document.getElementById('completionFwd').value;
+    const st = sel['statusFwd'] || '';
+    const en = sel['energy'] || '';
+    if (dec) m += '\nKey Decisions Made:\n' + dec + '\n';
+    if (act) m += '\nActions Assigned:\n' + act + '\n';
+    if (goal) m += '\nGoal/Target: ' + goal + '\n';
+    if (cr) m += '\nCompletion Rate: ' + cr + '%\n';
+    if (st) m += '\nStatus: ' + st + '\n';
+    if (en) m += '\nDesired Energy: ' + en + '\n';
+  } else {
+    const ww = document.getElementById('wentWellInput').value.trim();
+    const dw = document.getElementById('didntWorkInput').value.trim();
+    const imp = document.getElementById('improveInput').value.trim();
+    const cr = document.getElementById('completionRef').value;
+    const st = sel['statusRef'] || '';
+    const md = sel['mood'] || '';
+    if (ww) m += '\nWhat Went Well:\n' + ww + '\n';
+    if (dw) m += "\nWhat Didn't Work:\n" + dw + '\n';
+    if (imp) m += '\nImprovements for Next Time:\n' + imp + '\n';
+    if (cr) m += '\nCompletion Rate: ' + cr + '%\n';
+    if (st) m += '\nStatus: ' + st + '\n';
+    if (md) m += '\nTeam Mood: ' + md + '\n';
+  }
+  return m.trim();
+}
+
+// ── Validate ──────────────────────────────────────────
+function validate() {
+  if (mode === 'forward') {
+    if (!document.getElementById('decisionsInput').value.trim()) {
+      showErr('Please describe the key decisions made in this meeting.'); return false;
+    }
+    if (!document.getElementById('actionsInput').value.trim()) {
+      showErr('Please describe the actions assigned and to whom.'); return false;
+    }
+  } else {
+    if (!document.getElementById('wentWellInput').value.trim()) {
+      showErr('Please describe what went well.'); return false;
+    }
+    if (!document.getElementById('didntWorkInput').value.trim()) {
+      showErr("Please describe what didn't work."); return false;
+    }
+    if (!document.getElementById('improveInput').value.trim()) {
+      showErr('Please describe what to improve next time.'); return false;
+    }
+  }
+  return true;
+}
+
+// ── Rally ─────────────────────────────────────────────
+async function rally() {
+  hideErr();
+  const apiKey = localStorage.getItem('mr_key') || document.getElementById('apiKeyInput').value.trim();
+  if (!apiKey) { openSettings(); return; }
+  if (!validate()) return;
+
+  const btn = document.getElementById('rallyBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Generating your rally…';
+
+  try {
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'content-type': 'application/json',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-haiku-4-5-20251001',
+        max_tokens: 1500,
+        system: mode === 'forward' ? SYS_FWD : SYS_REF,
+        messages: [{ role: 'user', content: buildMsg() }]
+      })
+    });
+
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({}));
+      throw new Error(err.error?.message || 'Request failed (' + resp.status + ')');
+    }
+
+    const data = await resp.json();
+    fullText = data.content[0].text;
+    renderOutput(fullText);
+
+  } catch (e) {
+    showErr('Something went wrong: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '🎯 Rally My Team';
+  }
+}
+
+// ── Parse sections ────────────────────────────────────
+function parseSections(text) {
+  const fwdH = ['CLOSING STATEMENT', 'CALL TO ACTION', 'RALLY CRY'];
+  const refH = ['ACKNOWLEDGMENT STATEMENT', 'LESSONS LEARNED SUMMARY', 'IMPROVEMENT ACTIONS', 'FORWARD CLOSING'];
+  const headers = mode === 'forward' ? fwdH : refH;
+
+  const escaped = headers.map(h => h.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const pat = new RegExp('(\\d+\\)\\s*(?:' + escaped.join('|') + ')[:\\s—]*)', 'gi');
+
+  const parts = text.split(pat);
+  // parts: [pre, header1, body1, header2, body2, ...]
+  const result = [];
+  for (let i = 1; i < parts.length; i += 2) {
+    const header = parts[i];
+    const body = (parts[i + 1] || '').replace(/^[\s\n]+/, '').trim();
+    const numMatch = header.match(/(\d+)/);
+    const idx = numMatch ? parseInt(numMatch[1]) - 1 : Math.floor(i / 2);
+    const label = headers[idx] || header.trim();
+    if (body) result.push({ label, content: body });
+  }
+
+  return result.length ? result : [{ label: 'YOUR RALLY PACKAGE', content: text.trim() }];
+}
+
+// ── Format content ────────────────────────────────────
+function esc(s) {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+function md(s) {
+  return s
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g, '<em>$1</em>');
+}
+function fmt(text) {
+  const lines = text.split('\n');
+  let html = '', inList = false;
+  lines.forEach(raw => {
+    const line = raw.trim();
+    if (!line) {
+      if (inList) { html += '</ul>'; inList = false; }
+      return;
+    }
+    const bm = line.match(/^[-•*]\s+(.*)/);
+    if (bm) {
+      if (!inList) { html += '<ul>'; inList = true; }
+      html += '<li>' + md(esc(bm[1])) + '</li>';
+    } else {
+      if (inList) { html += '</ul>'; inList = false; }
+      html += '<p>' + md(esc(line)) + '</p>';
+    }
+  });
+  if (inList) html += '</ul>';
+  return html;
+}
+
+// ── Render output ─────────────────────────────────────
+function renderOutput(text) {
+  const sections = parseSections(text);
+  const container = document.getElementById('outBlocks');
+  container.innerHTML = '';
+
+  sections.forEach(sec => {
+    const block = document.createElement('div');
+    block.className = 'out-block';
+
+    const tb = document.createElement('div');
+    tb.className = 'out-block-toolbar';
+
+    const lbl = document.createElement('span');
+    lbl.className = 'sec-lbl';
+    lbl.textContent = sec.label;
+
+    const cpBtn = document.createElement('button');
+    cpBtn.className = 'cp-btn';
+    cpBtn.textContent = '📋 Copy';
+    const secContent = sec.content;
+    cpBtn.onclick = async () => {
+      await clipCopy(secContent);
+      cpBtn.textContent = '✓ Copied!';
+      setTimeout(() => { cpBtn.textContent = '📋 Copy'; }, 2000);
+    };
+
+    tb.appendChild(lbl);
+    tb.appendChild(cpBtn);
+
+    const content = document.createElement('div');
+    content.className = 'out-content';
+    content.innerHTML = fmt(sec.content);
+
+    block.appendChild(tb);
+    block.appendChild(content);
+    container.appendChild(block);
+  });
+
+  const out = document.getElementById('outputSec');
+  out.classList.add('show');
+  out.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+// ── Clipboard helper ──────────────────────────────────
+async function clipCopy(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.cssText = 'position:fixed;opacity:0;top:0;left:0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+  }
+}
+
+async function copyAll() {
+  if (!fullText) return;
+  await clipCopy(fullText);
+  toast('✓ Copied to clipboard!');
+}
+
+function dlText() {
+  if (!fullText) return;
+  const mt = document.getElementById('meetingType').value.replace(/[^a-z0-9]/gi, '-');
+  const ml = mode === 'forward' ? 'Forward' : 'Reflection';
+  const blob = new Blob([fullText], { type: 'text/plain' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'MeetingRally-' + ml + '-' + mt + '.txt';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function clearOut() {
+  document.getElementById('outputSec').classList.remove('show');
+  fullText = '';
+}
+</script>
+</body>
+</html>
